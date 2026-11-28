@@ -1,0 +1,18 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+# SwiftPM / CocoaPods / Carthage
+.swiftpm/
+.build/
+Pods/
+Carthage/Build/
+# Misc
+node_modules/
+.DS_Store
+*.env
