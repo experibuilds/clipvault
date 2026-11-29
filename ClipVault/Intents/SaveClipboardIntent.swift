@@ -29,9 +29,21 @@ struct SaveClipboardIntent: AppIntent {
             return .result()
         }
 
+        let pb = UIPasteboard.general
+        let context = try ClipStore.newContext()
+
+        // Images: Shortcuts can't pass an image into a text field, so read it straight
+        // from the clipboard. hasImages only checks the type, no paste prompt.
+        if pb.hasImages {
+            guard let image = pb.image, let encoded = ItemLoader.encode(image) else {
+                throw ClipVaultIntentError.cannotReadImage
+            }
+            try ClipStore.save(.image(full: encoded.full, thumbnail: encoded.thumb), source: "Shortcut", in: context)
+            return .result()
+        }
+
         var value = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if value.isEmpty {
-            let pb = UIPasteboard.general
             value = pb.url?.absoluteString ?? pb.string ?? ""
             value = value.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -39,9 +51,19 @@ struct SaveClipboardIntent: AppIntent {
             return .result()
         }
 
-        let context = try ClipStore.newContext()
         try ClipStore.save(.text(value), source: "Shortcut", in: context)
         return .result()
+    }
+}
+
+enum ClipVaultIntentError: Error, CustomLocalizedStringResourceConvertible {
+    case cannotReadImage
+
+    var localizedStringResource: LocalizedStringResource {
+        switch self {
+        case .cannotReadImage:
+            return "ClipVault couldn't read the image. Allow it in Settings › Apps › ClipVault › Paste from Other Apps."
+        }
     }
 }
 

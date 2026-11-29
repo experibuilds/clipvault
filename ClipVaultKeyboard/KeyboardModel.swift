@@ -70,12 +70,12 @@ final class KeyboardModel {
         if PasteboardGuard.clipboardIsConcealed { show("Skipped — looks like a password"); return }
         let pb = UIPasteboard.general
         var clip: IncomingClip?
-        if let url = pb.url, !url.isFileURL {
+        if pb.hasImages, let image = pb.image, let encoded = ItemLoader.encode(image) {
+            clip = .image(full: encoded.full, thumbnail: encoded.thumb)
+        } else if let url = pb.url, !url.isFileURL {
             clip = .link(url.absoluteString)
         } else if let text = pb.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
             clip = .text(text)
-        } else if let image = pb.image, let encoded = ItemLoader.encode(image) {
-            clip = .image(full: encoded.full, thumbnail: encoded.thumb)
         }
         guard let clip else { show("Clipboard is empty"); return }
         do {

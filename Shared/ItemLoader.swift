@@ -12,6 +12,12 @@ enum ItemLoader {
     }
 
     static func load(_ provider: NSItemProvider) async -> IncomingClip? {
+        // 0. Images first (Photos / Safari copies often carry a URL too)
+        if provider.canLoadObject(ofClass: UIImage.self),
+           let image = await loadImage(provider),
+           let encoded = encode(image) {
+            return .image(full: encoded.full, thumbnail: encoded.thumb)
+        }
         // 1. Web links
         if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
            let item = await loadItem(provider, .url) {
@@ -42,6 +48,14 @@ enum ItemLoader {
             }
         }
         return nil
+    }
+
+    private static func loadImage(_ provider: NSItemProvider) async -> UIImage? {
+        await withCheckedContinuation { continuation in
+            _ = provider.loadObject(ofClass: UIImage.self) { object, _ in
+                continuation.resume(returning: object as? UIImage)
+            }
+        }
     }
 
     private static func loadItem(_ provider: NSItemProvider, _ type: UTType) async -> NSSecureCoding? {
