@@ -19,8 +19,25 @@ struct SaveClipboardIntent: AppIntent {
     )
     var text: String?
 
+    @Parameter(
+        title: "Image",
+        description: "Set this to Clipboard too, so copied images are saved as pictures (not their file names).",
+        supportedTypeIdentifiers: ["public.image"]
+    )
+    var image: IntentFile?
+
     static var parameterSummary: some ParameterSummary {
-        Summary("Save \(\.$text) to ClipVault")
+        Summary("Save \(\.$text) to ClipVault") {
+            \.$image
+        }
+    }
+
+    /// Shortcuts fills the Text field with an image's file name when the clipboard holds an image.
+    private static func looksLikeImageName(_ s: String) -> Bool {
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard t.isEmpty == false else { return true }
+        return t.range(of: #"^[^\n/]{1,200}\.(png|jpe?g|heic|heif|gif|webp|tiff?|bmp)$"#,
+                       options: [.regularExpression, .caseInsensitive]) != nil
     }
 
     @MainActor
@@ -31,6 +48,13 @@ struct SaveClipboardIntent: AppIntent {
 
         let pb = UIPasteboard.general
         let context = try ClipStore.newContext()
+
+        // Image handed over by Shortcuts (Image = Clipboard)
+        if let file = image, Self.looksLikeImageName(text ?? ""),
+           let picture = UIImage(data: file.data), let encoded = ItemLoader.encode(picture) {
+            try ClipStore.save(.image(full: encoded.full, thumbnail: encoded.thumb), source: "Shortcut", in: context)
+            return .result()
+        }
 
         // Images: Shortcuts turns a copied image into its file name when it fills the
         // Text field, so check the clipboard for an image first and save that instead.
@@ -51,6 +75,11 @@ struct SaveClipboardIntent: AppIntent {
             return .result()
         }
 
+        // A bare image file name means an image was copied but couldn't be received.
+        if image == nil, Self.looksLikeImageName(value) {
+            throw ClipVaultIntentError.imageFieldNotSet
+        }
+
         try ClipStore.save(.text(value), source: "Shortcut", in: context)
         return .result()
     }
@@ -58,11 +87,14 @@ struct SaveClipboardIntent: AppIntent {
 
 enum ClipVaultIntentError: Error, CustomLocalizedStringResourceConvertible {
     case cannotReadImage
+    case imageFieldNotSet
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .cannotReadImage:
             return "ClipVault couldn't read the image. Allow it in Settings › Apps › ClipVault › Paste from Other Apps."
+        case .imageFieldNotSet:
+            return "To save images: open this shortcut, tap the arrow on “Save … to ClipVault” and set Image to Clipboard."
         }
     }
 }

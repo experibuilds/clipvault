@@ -112,7 +112,7 @@ final class KeyboardModel {
             return
         }
         UIPasteboard.general.setData(data, forPasteboardType: UTType.jpeg.identifier)
-        show("Image copied — tap the field and Paste")
+        show("Image copied. Long-press the text field → Paste")
     }
 
     func show(_ message: String) {
