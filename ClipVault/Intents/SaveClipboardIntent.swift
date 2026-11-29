@@ -36,7 +36,10 @@ struct SaveClipboardIntent: AppIntent {
     private static func looksLikeImageName(_ s: String) -> Bool {
         let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
         guard t.isEmpty == false else { return true }
-        return t.range(of: #"^[^\n/]{1,200}\.(png|jpe?g|heic|heif|gif|webp|tiff?|bmp)$"#,
+        if t.range(of: #"^[^\n/]{1,200}\.(png|jpe?g|heic|heif|gif|webp|tiff?|bmp)$"#,
+                   options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        // Photos names without extension, e.g. "IMG_4532", "Screenshot 2026-11-29 at 17.40"
+        return t.range(of: #"^(IMG|IMAGE|PHOTO|PXL|DSC|SCREENSHOT|WHATSAPP IMAGE)[ _-][^\n/]{0,80}$"#,
                        options: [.regularExpression, .caseInsensitive]) != nil
     }
 
@@ -50,7 +53,7 @@ struct SaveClipboardIntent: AppIntent {
         let context = try ClipStore.newContext()
 
         // Image handed over by Shortcuts (Image = Clipboard)
-        if let file = image, Self.looksLikeImageName(text ?? ""),
+        if let file = image,
            let picture = UIImage(data: file.data), let encoded = ItemLoader.encode(picture) {
             try ClipStore.save(.image(full: encoded.full, thumbnail: encoded.thumb), source: "Shortcut", in: context)
             return .result()
