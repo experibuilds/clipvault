@@ -68,24 +68,29 @@ final class KeyboardModel {
     func saveClipboard() {
         guard hasFullAccess else { show("Turn on Full Access first"); return }
         if PasteboardGuard.clipboardIsConcealed { show("Skipped — looks like a password"); return }
-        let pb = UIPasteboard.general
-        var clip: IncomingClip?
-        if pb.hasImages, let image = pb.image, let encoded = ItemLoader.encode(image) {
-            clip = .image(full: encoded.full, thumbnail: encoded.thumb)
-        } else if let url = pb.url, !url.isFileURL {
-            clip = .link(url.absoluteString)
-        } else if let text = pb.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
-            clip = .text(text)
-        }
-        guard let clip else { show("Clipboard is empty"); return }
-        do {
-            let context = try ClipStore.newContext()
-            try ClipStore.save(clip, source: "Keyboard", in: context)
-            showPinnedOnly = false
-            reload()
-            show("Saved")
-        } catch {
-            show("Couldn't save")
+        Task { @MainActor in
+            let pb = UIPasteboard.general
+            var clip: IncomingClip?
+            if ClipboardReader.mayContainImage {
+                clip = await ClipboardReader.readImage()
+            }
+            if clip == nil {
+                if let url = pb.url, !url.isFileURL {
+                    clip = .link(url.absoluteString)
+                } else if let text = pb.string?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                    clip = .text(text)
+                }
+            }
+            guard let clip else { show("Clipboard is empty"); return }
+            do {
+                let context = try ClipStore.newContext()
+                try ClipStore.save(clip, source: "Keyboard", in: context)
+                showPinnedOnly = false
+                reload()
+                show("Saved")
+            } catch {
+                show("Couldn't save")
+            }
         }
     }
 

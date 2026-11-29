@@ -32,14 +32,14 @@ struct SaveClipboardIntent: AppIntent {
         let pb = UIPasteboard.general
         let context = try ClipStore.newContext()
 
-        // Images: Shortcuts can't pass an image into a text field, so read it straight
-        // from the clipboard. hasImages only checks the type, no paste prompt.
-        if pb.hasImages {
-            guard let image = pb.image, let encoded = ItemLoader.encode(image) else {
-                throw ClipVaultIntentError.cannotReadImage
+        // Images: Shortcuts turns a copied image into its file name when it fills the
+        // Text field, so check the clipboard for an image first and save that instead.
+        if ClipboardReader.mayContainImage {
+            if let clip = await ClipboardReader.readImage() {
+                try ClipStore.save(clip, source: "Shortcut", in: context)
+                return .result()
             }
-            try ClipStore.save(.image(full: encoded.full, thumbnail: encoded.thumb), source: "Shortcut", in: context)
-            return .result()
+            if pb.hasImages { throw ClipVaultIntentError.cannotReadImage }
         }
 
         var value = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

@@ -86,7 +86,7 @@ struct HistoryView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            PasteButton(supportedContentTypes: [.url, .image, .plainText, .text]) { providers in
+            PasteButton(supportedContentTypes: [.image, .fileURL, .url, .plainText, .text]) { providers in
                 Task { @MainActor in await capture(providers) }
             }
             .labelStyle(.titleAndIcon)

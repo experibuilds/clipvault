@@ -25,6 +25,12 @@ enum ItemLoader {
             if let u = item as? URL { url = u }
             else if let d = item as? Data { url = URL(dataRepresentation: d, relativeTo: nil) }
             if let url, !url.isFileURL { return .link(url.absoluteString) }
+            if let url, url.isFileURL,
+               UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true,
+               let data = try? Data(contentsOf: url), let image = UIImage(data: data),
+               let encoded = encode(image) {
+                return .image(full: encoded.full, thumbnail: encoded.thumb)
+            }
         }
         // 2. Images
         if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier),
